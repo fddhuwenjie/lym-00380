@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GraphQL Playground</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #1e1e1e;
+      color: #d4d4d4;
+    }
+    .header {
+      background: #0e0e0e;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #333;
+    }
+    .header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #e535ab;
+    }
+    .header .url-input {
+      flex: 1;
+      max-width: 400px;
+      margin: 0 20px;
+      padding: 6px 12px;
+      background: #2d2d2d;
+      border: 1px solid #444;
+      border-radius: 4px;
+      color: #d4d4d4;
+      font-size: 13px;
+    }
+    .btn {
+      padding: 8px 16px;
+      background: #e535ab;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .btn:hover { background: #ff4dc4; }
+    .btn.secondary {
+      background: #333;
+    }
+    .btn.secondary:hover { background: #444; }
+    .main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    .pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .pane-header {
+      padding: 8px 16px;
+      background: #252526;
+      border-bottom: 1px solid #333;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #888;
+    }
+    .editor-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    textarea {
+      width: 100%;
+      height: 100%;
+      resize: none;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      border: none;
+      padding: 16px;
+      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      outline: none;
+    }
+    textarea:focus {
+      background: #252526;
+    }
+    .response {
+      background: #1e1e1e;
+      padding: 16px;
+      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .response .error {
+      color: #f48771;
+    }
+    .response .data {
+      color: #89d185;
+    }
+    .divider {
+      width: 4px;
+      background: #333;
+      cursor: col-resize;
+    }
+    .divider:hover {
+      background: #e535ab;
+    }
+    .loading {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #333;
+      border-top-color: #e535ab;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .tabs {
+      display: flex;
+      background: #252526;
+    }
+    .tab {
+      padding: 8px 16px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #888;
+      border-bottom: 2px solid transparent;
+    }
+    .tab.active {
+      color: #d4d4d4;
+      border-bottom-color: #e535ab;
+    }
+    .tab:hover {
+      color: #d4d4d4;
+    }
+    .subscription-status {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      background: #2d2d2d;
+      border-radius: 4px;
+      font-size: 12px;
+      margin-left: 8px;
+    }
+    .subscription-status.connected {
+      color: #89d185;
+    }
+    .subscription-status.disconnected {
+      color: #f48771;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .dot.connected { background: #89d185; }
+    .dot.disconnected { background: #f48771; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>GraphQL Playground</h1>
+    <input type="text" class="url-input" value="/graphql" id="urlInput">
+    <button class="btn" id="executeBtn">▶ Play</button>
+  </div>
+  <div class="main">
+    <div class="pane">
+      <div class="tabs">
+        <div class="tab active" data-tab="query">Query</div>
+        <div class="tab" data-tab="variables">Variables</div>
+        <div class="tab" data-tab="headers">Headers</div>
+      </div>
+      <div class="editor-container" id="queryEditor">
+        <textarea id="queryInput" spellcheck="false" placeholder="Write your query, mutation or subscription here..."></textarea>
+      </div>
+      <div class="editor-container" id="variablesEditor" style="display: none;">
+        <textarea id="variablesInput" spellcheck="false" placeholder='{"varName": "value"}'></textarea>
+      </div>
+      <div class="editor-container" id="headersEditor" style="display: none;">
+        <textarea id="headersInput" spellcheck="false" placeholder='{"Authorization": "Bearer token"}'></textarea>
+      </div>
+    </div>
+    <div class="divider" id="divider"></div>
+    <div class="pane">
+      <div class="pane-header">
+        Response
+        <span class="subscription-status disconnected" id="wsStatus">
+          <span class="dot disconnected"></span>
+          WebSocket Disconnected
+        </span>
+      </div>
+      <div class="response" id="response"></div>
+    </div>
+  </div>
+
+  <script>
+    const defaultQuery = `# Welcome to GraphQL Playground!
+#
+# Try running this query:
+query {
+  user(id: "1") {
+    name
+    posts {
+      title
+    }
+  }
+}
+
+# Or try a mutation:
+# mutation {
+#   createPost(input: { title: "New Post", content: "Hello!", authorId: "1" }) {
+#     id
+#     title
+#   }
+# }
+
+# Or subscribe to new posts:
+# subscription {
+#   newPost {
+#     id
+#     title
+#   }
+# }
+`;
+
+    const queryInput = document.getElementById('queryInput');
+    const variablesInput = document.getElementById('variablesInput');
+    const headersInput = document.getElementById('headersInput');
+    const responseEl = document.getElementById('response');
+    const executeBtn = document.getElementById('executeBtn');
+    const urlInput = document.getElementById('urlInput');
+    const wsStatus = document.getElementById('wsStatus');
+    
+    queryInput.value = defaultQuery;
+    variablesInput.value = '{}';
+    headersInput.value = '{}';
+
+    let ws = null;
+    let subscriptionActive = false;
+    let subscriptionId = 0;
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const tabName = tab.dataset.tab;
+        document.getElementById('queryEditor').style.display = tabName === 'query' ? 'block' : 'none';
+        document.getElementById('variablesEditor').style.display = tabName === 'variables' ? 'block' : 'none';
+        document.getElementById('headersEditor').style.display = tabName === 'headers' ? 'block' : 'none';
+      });
+    });
+
+    function connectWebSocket() {
+      if (ws) {
+        ws.close();
+      }
+
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/graphql`;
+      ws = new WebSocket(wsUrl, 'graphql-transport-ws');
+
+      ws.onopen = () => {
+        wsStatus.className = 'subscription-status connected';
+        wsStatus.innerHTML = '<span class="dot connected"></span> WebSocket Connected';
+        ws.send(JSON.stringify({ type: 'connection_init' }));
+      };
+
+      ws.onclose = () => {
+        wsStatus.className = 'subscription-status disconnected';
+        wsStatus.innerHTML = '<span class="dot disconnected"></span> WebSocket Disconnected';
+        ws = null;
+        subscriptionActive = false;
+      };
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.type === 'next') {
+          appendResponse(data.payload);
+        } else if (data.type === 'error') {
+          appendResponse({ errors: data.payload });
+        } else if (data.type === 'complete') {
+          appendResponse({ message: 'Subscription completed' });
+          subscriptionActive = false;
+        }
+      };
+
+      ws.onerror = (error) => {
+        console.error('WebSocket error:', error);
+      };
+    }
+
+    function appendResponse(data) {
+      const formatted = JSON.stringify(data, null, 2);
+      const div = document.createElement('div');
+      if (data.errors) {
+        div.className = 'error';
+      } else {
+        div.className = 'data';
+      }
+      div.textContent = formatted;
+      responseEl.appendChild(div);
+      responseEl.appendChild(document.createElement('hr')).style.cssText = 'border: none; border-top: 1px solid #333; margin: 16px 0;';
+      responseEl.scrollTop = responseEl.scrollHeight;
+    }
+
+    function executeQuery() {
+      if (subscriptionActive) {
+        stopSubscription();
+        return;
+      }
+
+      const query = queryInput.value.trim();
+      const variables = parseJSON(variablesInput.value, {});
+      const headers = parseJSON(headersInput.value, {});
+
+      if (!query) {
+        responseEl.innerHTML = '<span class="error">Please enter a query</span>';
+        return;
+      }
+
+      if (query.startsWith('subscription')) {
+        executeSubscription(query, variables, headers);
+        return;
+      }
+
+      responseEl.innerHTML = '<div class="loading"></div>Executing...';
+      executeBtn.textContent = '...';
+
+      fetch(urlInput.value, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...headers,
+        },
+        body: JSON.stringify({ query, variables }),
+      })
+        .then(res => res.json())
+        .then(data => {
+          responseEl.innerHTML = '';
+          appendResponse(data);
+          executeBtn.textContent = '▶ Play';
+        })
+        .catch(error => {
+          responseEl.innerHTML = `<span class="error">Error: ${error.message}</span>`;
+          executeBtn.textContent = '▶ Play';
+        });
+    }
+
+    function executeSubscription(query, variables, headers) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        connectWebSocket();
+        setTimeout(() => executeSubscription(query, variables, headers), 500);
+        return;
+      }
+
+      subscriptionId++;
+      subscriptionActive = true;
+      executeBtn.textContent = '■ Stop';
+      responseEl.innerHTML = '<div class="loading"></div>Subscribing...';
+
+      ws.send(JSON.stringify({
+        type: 'subscribe',
+        id: String(subscriptionId),
+        payload: { query, variables }
+      }));
+    }
+
+    function stopSubscription() {
+      if (ws && ws.readyState === WebSocket.OPEN && subscriptionId) {
+        ws.send(JSON.stringify({
+          type: 'complete',
+          id: String(subscriptionId)
+        }));
+      }
+      subscriptionActive = false;
+      executeBtn.textContent = '▶ Play';
+    }
+
+    function parseJSON(str, fallback) {
+      try {
+        return JSON.parse(str) || fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    executeBtn.addEventListener('click', executeQuery);
+    
+    queryInput.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        executeQuery();
+      }
+    });
+
+    variablesInput.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        executeQuery();
+      }
+    });
+
+    connectWebSocket();
+  </script>
+</body>
+</html>
