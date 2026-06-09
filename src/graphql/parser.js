@@ -60,12 +60,14 @@ class Parser {
   }
 
   parseDefinition() {
+    if (this.token.kind === TokenType.BRACE_L) {
+      return this.parseOperationDefinition();
+    }
     if (this.token.kind === TokenType.NAME) {
       switch (this.token.value) {
         case 'query':
         case 'mutation':
         case 'subscription':
-        case '{':
           return this.parseOperationDefinition();
         case 'fragment':
           return this.parseFragmentDefinition();
@@ -83,10 +85,6 @@ class Parser {
           return this.parseEnumTypeDefinition();
         case 'input':
           return this.parseInputObjectTypeDefinition();
-        default:
-          if (this.token.kind === TokenType.BRACE_L) {
-            return this.parseOperationDefinition();
-          }
       }
     }
     throw new Error(`Unexpected token: ${this.token.value} at line ${this.token.line}`);

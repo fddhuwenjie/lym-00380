@@ -297,6 +297,50 @@ async function runTests() {
       if (result.errors) throw new Error(result.errors[0].message);
       if (result.data.user.__typename !== 'User') throw new Error('Expected __typename User');
     }),
+
+    test('Shorthand query syntax (curly brace only)', async () => {
+      const result = await graphqlRequest(`
+        {
+          user(id: "1") {
+            name
+          }
+        }
+      `);
+      
+      if (result.errors) throw new Error(result.errors[0].message);
+      if (result.data.user.name !== 'Alice') throw new Error('Expected name Alice');
+    }),
+
+    test('Nonexistent field returns error', async () => {
+      const result = await graphqlRequest(`
+        query {
+          user(id: "1") {
+            name
+            nonexistentField
+          }
+        }
+      `);
+      
+      if (!result.errors) throw new Error('Expected error for nonexistent field');
+      const error = result.errors.find(e => e.message.includes('nonexistentField'));
+      if (!error) throw new Error('Expected error mentioning nonexistentField');
+      if (!error.message.includes('Cannot query field')) throw new Error('Expected "Cannot query field" error');
+    }),
+
+    test('Undeclared variable returns error', async () => {
+      const result = await graphqlRequest(`
+        {
+          user(id: $undeclaredId) {
+            name
+          }
+        }
+      `, { undeclaredId: "1" });
+      
+      if (!result.errors) throw new Error('Expected error for undeclared variable');
+      const error = result.errors.find(e => e.message.includes('undeclaredId'));
+      if (!error) throw new Error('Expected error mentioning undeclaredId');
+      if (!error.message.includes('is not defined')) throw new Error('Expected "is not defined" error');
+    }),
   ];
 
   console.log('📡 Testing HTTP Queries and Mutations...\n');

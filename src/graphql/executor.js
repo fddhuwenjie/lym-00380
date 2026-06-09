@@ -135,7 +135,12 @@ async function executeField(exeContext, parentType, source, fieldNodes, path) {
   const fieldDef = getFieldDef(exeContext.schema, parentType, fieldName);
 
   if (!fieldDef) {
-    return;
+    exeContext.errors.push(new GraphQLError(
+      `Cannot query field "${fieldName}" on type "${parentType.name}".`,
+      path,
+      { code: 'GRAPHQL_VALIDATION_FAILED' }
+    ));
+    return null;
   }
 
   const resolveFn = fieldDef.resolve || defaultResolveFn;
@@ -344,6 +349,29 @@ function buildResolveInfo(exeContext, fieldDef, parentType, path) {
   };
 }
 
+function collectUsedVariables(node, variableNames = new Set()) {
+  if (!node) return variableNames;
+
+  if (node.kind === Kind.Variable) {
+    variableNames.add(node.name.value);
+  }
+
+  for (const key of Object.keys(node)) {
+    const value = node[key];
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (typeof item === 'object' && item !== null) {
+          collectUsedVariables(item, variableNames);
+        }
+      }
+    } else if (typeof value === 'object' && value !== null) {
+      collectUsedVariables(value, variableNames);
+    }
+  }
+
+  return variableNames;
+}
+
 async function execute({ schema, document, rootValue, contextValue, variableValues, operationName }) {
   const errors = [];
   
@@ -372,6 +400,34 @@ async function execute({ schema, document, rootValue, contextValue, variableValu
     return {
       errors: [new GraphQLError(operationName ? `Unknown operation "${operationName}".` : 'No operation found.')],
       data: null,
+    };
+  }
+
+  const declaredVariables = new Set();
+  const variableDefinitions = operation.variableDefinitions || [];
+  for (const varDef of variableDefinitions) {
+    declaredVariables.add(varDef.variable.name.value);
+  }
+
+  const usedVariables = collectUsedVariables(document);
+  for (const varName of usedVariables) {
+    if (!declaredVariables.has(varName)) {
+      errors.push(new GraphQLError(
+        `Variable "$${varName}" is not defined by operation "${operation.name ? operation.name.value : 'anonymous'}".`,
+        [],
+        { code: 'GRAPHQL_VALIDATION_FAILED' }
+      ));
+    }
+  }
+
+  if (errors.length > 0) {
+    return {
+      errors: errors.map(e => ({
+        message: e.message,
+        path: e.path,
+        extensions: e.extensions,
+      })),
+      data: null
     };
   }
 
